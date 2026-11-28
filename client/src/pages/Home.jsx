@@ -4,6 +4,8 @@ import Header from "../components/layout/Header";
 import HeroSection from "../components/landing/HeroSection";
 import FeaturesSection from "../components/landing/FeaturesSection";
 import HowItWorks from "../components/landing/HowItWorks";
+import TechnologySection from "../components/landing/TechnologySection";
+import Footer from "../components/landing/Footer";
 
 const Home = () => {
   return (
@@ -16,7 +18,11 @@ const Home = () => {
         <FeaturesSection />
 
         <HowItWorks />
+
+        <TechnologySection />
       </main>
+
+      <Footer />
     </div>
   );
 };
