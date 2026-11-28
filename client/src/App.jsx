@@ -9,6 +9,7 @@ import StudentLoginPage from "./pages/StudentLoginPage";
 import StudentRegisterPage from "./pages/StudentRegisterPage";
 import TeacherLayout from "./components/layout/TeacherLayout";
 import TeacherDashboard from "./pages/TeacherDashboard";
+import TeacherSubjects from "./pages/TeacherSubjects";
 
 const App = () => {
   return (
@@ -56,6 +57,7 @@ const App = () => {
 
         <Route element={<TeacherLayout />}>
           <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
+          <Route path="/teacher/subjects" element={<TeacherSubjects />} />
         </Route>
       </Routes>
     </>
