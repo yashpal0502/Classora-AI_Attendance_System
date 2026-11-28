@@ -10,6 +10,7 @@ import StudentRegisterPage from "./pages/StudentRegisterPage";
 import TeacherLayout from "./components/layout/TeacherLayout";
 import TeacherDashboard from "./pages/TeacherDashboard";
 import TeacherSubjects from "./pages/TeacherSubjects";
+import SubjectDetails from "./pages/SubjectDetails";
 
 const App = () => {
   return (
@@ -58,6 +59,10 @@ const App = () => {
         <Route element={<TeacherLayout />}>
           <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
           <Route path="/teacher/subjects" element={<TeacherSubjects />} />
+          <Route
+            path="/teacher/subjects/:subjectId"
+            element={<SubjectDetails />}
+          />
         </Route>
       </Routes>
     </>
