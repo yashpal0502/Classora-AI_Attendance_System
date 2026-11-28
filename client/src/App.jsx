@@ -5,6 +5,8 @@ import Home from "./pages/Home";
 import RoleSelectionPage from "./pages/RoleSelectionPage";
 import TeacherLoginPage from "./pages/TeacherLoginPage";
 import TeacherRegisterPage from "./pages/TeacherRegisterPage";
+import StudentLoginPage from "./pages/StudentLoginPage";
+import StudentRegisterPage from "./pages/StudentRegisterPage";
 
 const App = () => {
   return (
@@ -47,6 +49,8 @@ const App = () => {
         <Route path="/register" element={<RoleSelectionPage />} />
         <Route path="/teacher/login" element={<TeacherLoginPage />} />
         <Route path="/teacher/register" element={<TeacherRegisterPage />} />
+        <Route path="/student/login" element={<StudentLoginPage />} />
+        <Route path="/student/register" element={<StudentRegisterPage />} />
       </Routes>
     </>
   );
