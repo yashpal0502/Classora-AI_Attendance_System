@@ -2,6 +2,9 @@ import React from "react";
 import { Toaster } from "react-hot-toast";
 import { Route, Routes } from "react-router-dom";
 import Home from "./pages/Home";
+import RoleSelectionPage from "./pages/RoleSelectionPage";
+import TeacherLoginPage from "./pages/TeacherLoginPage";
+import TeacherRegisterPage from "./pages/TeacherRegisterPage";
 
 const App = () => {
   return (
@@ -40,6 +43,10 @@ const App = () => {
 
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/login" element={<RoleSelectionPage />} />
+        <Route path="/register" element={<RoleSelectionPage />} />
+        <Route path="/teacher/login" element={<TeacherLoginPage />} />
+        <Route path="/teacher/register" element={<TeacherRegisterPage />} />
       </Routes>
     </>
   );
