@@ -1,8 +1,6 @@
 import React from "react";
 import { useState } from "react";
-import axios from "axios";
-
-const API_URL = import.meta.env.VITE_API_URL;
+import api from "../../services/api";
 
 const StudentEnrollModal = ({ studentId, onClose, onSuccess }) => {
   const [subjectCode, setSubjectCode] = useState("");
@@ -21,10 +19,8 @@ const StudentEnrollModal = ({ studentId, onClose, onSuccess }) => {
       setError("");
       setSubject(null);
 
-      const response = await axios.get(
-        `${API_URL}/api/subjects/by-code/${encodeURIComponent(
-          subjectCode.trim(),
-        )}`,
+      const response = await api.get(
+        `/subjects/by-code/${encodeURIComponent(subjectCode.trim())}`,
       );
 
       setSubject(response.data);
@@ -40,7 +36,7 @@ const StudentEnrollModal = ({ studentId, onClose, onSuccess }) => {
       setLoading(true);
       setError("");
 
-      await axios.post(`${API_URL}/api/enrollments`, {
+      await api.post("/enrollments", {
         student_id: studentId,
         subject_id: subject.subject_id,
       });
@@ -92,7 +88,7 @@ const StudentEnrollModal = ({ studentId, onClose, onSuccess }) => {
             disabled={loading}
             className="rounded-lg bg-indigo-600 px-4 py-2.5 text-white hover:bg-indigo-700 disabled:opacity-50"
           >
-            Search
+            {loading ? "Searching..." : "Search"}
           </button>
         </div>
 

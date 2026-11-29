@@ -25,7 +25,7 @@ const StudentQuickEnroll = ({ studentId, enrolledSubjects, onSuccess }) => {
         setError("");
 
         const response = await api.get(
-          `/api/subjects/by-code/${encodeURIComponent(joinCode)}`,
+          `/subjects/by-code/${encodeURIComponent(joinCode)}`,
         );
 
         const foundSubject = response.data;
@@ -66,7 +66,7 @@ const StudentQuickEnroll = ({ studentId, enrolledSubjects, onSuccess }) => {
     try {
       setLoading(true);
 
-      await api.post("/api/enrollments", {
+      await api.post("/enrollments", {
         student_id: studentId,
         subject_id: subject.subject_id,
       });
@@ -87,10 +87,13 @@ const StudentQuickEnroll = ({ studentId, enrolledSubjects, onSuccess }) => {
 
   if (!joinCode) return null;
 
-  if (loading && !subject && !error) return null;
-
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+      {loading && !subject && !error && (
+        <div className="py-8 text-center">
+          <p className="text-sm text-slate-500">Finding your subject...</p>
+        </div>
+      )}
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-5 flex items-center justify-between">
           <div className="flex items-center gap-3">

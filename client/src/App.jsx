@@ -12,6 +12,9 @@ import TeacherDashboard from "./pages/TeacherDashboard";
 import TeacherSubjects from "./pages/TeacherSubjects";
 import SubjectDetails from "./pages/SubjectDetails";
 import StudentDashboard from "./pages/StudentDashboard";
+import TeacherAttendance from "./pages/TeacherAttendance";
+import StudentProtectedRoute from "./components/auth/StudentProtectedRoute";
+import StudentSubjectDetails from "./pages/StudentSubjectDetails";
 
 const App = () => {
   return (
@@ -64,9 +67,16 @@ const App = () => {
             path="/teacher/subjects/:subjectId"
             element={<SubjectDetails />}
           />
+          <Route path="/teacher/attendance" element={<TeacherAttendance />} />
         </Route>
 
-        <Route path="/student/dashboard" element={<StudentDashboard />} />
+        <Route element={<StudentProtectedRoute />}>
+          <Route path="/student/dashboard" element={<StudentDashboard />} />
+          <Route
+            path="/student/subjects/:subjectId"
+            element={<StudentSubjectDetails />}
+          />
+        </Route>
       </Routes>
     </>
   );

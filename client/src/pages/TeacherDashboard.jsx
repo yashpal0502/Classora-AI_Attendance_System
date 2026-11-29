@@ -1,7 +1,13 @@
 import React from "react";
 import { useEffect, useState } from "react";
 
-import { BookOpen, Users, ClipboardCheck, CalendarDays } from "lucide-react";
+import {
+  BookOpen,
+  Users,
+  ClipboardCheck,
+  CalendarDays,
+  Download,
+} from "lucide-react";
 
 import toast from "react-hot-toast";
 
@@ -160,6 +166,72 @@ const TeacherDashboard = () => {
           : 0,
     }),
   );
+
+  const handleExportAttendance = () => {
+    if (filteredAttendance.length === 0) {
+      toast.error("No attendance records available to export");
+      return;
+    }
+
+    const headers = [
+      "Student ID",
+      "Student Name",
+      "Subject",
+      "Subject Code",
+      "Section",
+      "Date",
+      "Time",
+      "Status",
+    ];
+
+    const rows = filteredAttendance.map((record) => {
+      const date = new Date(record.timestamp);
+
+      return [
+        record.student_id,
+        record.students?.name || "Unknown Student",
+        record.subjects?.name || "Unknown Subject",
+        record.subjects?.subject_code || "",
+        record.subjects?.section || "",
+        date.toLocaleDateString("en-IN"),
+        date.toLocaleTimeString("en-IN"),
+        record.is_present ? "Present" : "Absent",
+      ];
+    });
+
+    // Escape CSV values safely
+    const escapeCSV = (value) => {
+      const text = String(value ?? "");
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
+    const csvContent = [
+      headers.map(escapeCSV).join(","),
+      ...rows.map((row) => row.map(escapeCSV).join(",")),
+    ].join("\n");
+
+    // BOM helps Excel recognize UTF-8
+    const blob = new Blob(["\uFEFF" + csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `classora-attendance-${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+
+    toast.success("Attendance report downloaded");
+  };
 
   return (
     <div className="space-y-8">
@@ -393,14 +465,25 @@ const TeacherDashboard = () => {
       {/* Attendance History */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
         {/* Header */}
-        <div className="mb-6">
-          <h2 className="text-lg font-bold text-slate-900">
-            Attendance History
-          </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              Attendance History
+            </h2>
 
-          <p className="text-sm text-slate-500 mt-1">
-            Review attendance records across your subjects.
-          </p>
+            <p className="text-sm text-slate-500 mt-1">
+              Review attendance records across your subjects.
+            </p>
+          </div>
+
+          <button
+            onClick={handleExportAttendance}
+            disabled={filteredAttendance.length === 0}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#635BFF] text-white text-sm font-medium hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed transition"
+          >
+            <Download size={17} />
+            Export CSV
+          </button>
         </div>
 
         {/* Filters */}
@@ -464,10 +547,10 @@ const TeacherDashboard = () => {
         {/* Results Count */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
           <p className="text-sm text-slate-500">
-            Showing{" "}
+            Showing
             <span className="font-semibold text-slate-800">
               {filteredAttendance.length}
-            </span>{" "}
+            </span>
             of {attendance.length} records
           </p>
 

@@ -15,7 +15,7 @@ const StudentLayout = ({ children }) => {
 
     toast.success("Logged out successfully");
 
-    navigate("/login");
+    navigate("/student/login", { replace: true });
   };
 
   return (

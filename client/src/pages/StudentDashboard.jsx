@@ -18,7 +18,6 @@ import { calculateStudentAttendance } from "../utils/studentAttendance";
 
 import StudentEnrollModal from "../components/student/StudentEnrollModal";
 import StudentQuickEnroll from "../components/student/StudentQuickEnroll";
-import axios from "axios";
 
 const StudentDashboard = () => {
   const navigate = useNavigate();
@@ -36,7 +35,7 @@ const StudentDashboard = () => {
   useEffect(() => {
     if (!student?.student_id) {
       toast.error("Please login again");
-      navigate("/login");
+      navigate("/student/login");
       return;
     }
 
@@ -48,9 +47,9 @@ const StudentDashboard = () => {
       setLoading(true);
 
       const [subjectsResponse, attendanceResponse] = await Promise.all([
-        api.get(`/api/students/${student.student_id}/subjects`),
+        api.get(`/students/${student.student_id}/subjects`),
 
-        api.get(`/api/students/${student.student_id}/attendance`),
+        api.get(`/students/${student.student_id}/attendance`),
       ]);
 
       setSubjects(subjectsResponse.data);
@@ -74,7 +73,7 @@ const StudentDashboard = () => {
     if (!confirmed) return;
 
     try {
-      await api.delete("/api/enrollments", {
+      await api.delete("/enrollments", {
         params: {
           student_id: student.student_id,
           subject_id: subjectId,
@@ -170,6 +169,9 @@ const StudentDashboard = () => {
                   subject={subject}
                   stats={stats}
                   onUnenroll={() => handleUnenroll(subject.subject_id)}
+                  onViewDetails={() =>
+                    navigate(`/student/subjects/${subject.subject_id}`)
+                  }
                 />
               );
             })}
