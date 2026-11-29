@@ -1,5 +1,4 @@
-import React from "react";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 import {
@@ -8,6 +7,11 @@ import {
   Users,
   CalendarDays,
   UserPlus,
+  Camera,
+  Upload,
+  CheckCircle,
+  XCircle,
+  ClipboardCheck,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -29,8 +33,22 @@ const SubjectDetails = () => {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
 
-  const teacherData = sessionStorage.getItem("classora_teacher");
+  // Attendance states
+  const [photos, setPhotos] = useState([]);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [saving, setSaving] = useState(false);
 
+  const [attendanceResults, setAttendanceResults] = useState([]);
+  const [attendanceLogs, setAttendanceLogs] = useState([]);
+
+  const [audioFile, setAudioFile] = useState(null);
+  const [analyzingVoice, setAnalyzingVoice] = useState(false);
+  const [savingVoice, setSavingVoice] = useState(false);
+
+  const [voiceResults, setVoiceResults] = useState([]);
+  const [voiceLogs, setVoiceLogs] = useState([]);
+
+  const teacherData = sessionStorage.getItem("classora_teacher");
   const teacher = teacherData ? JSON.parse(teacherData) : null;
 
   useEffect(() => {
@@ -49,7 +67,6 @@ const SubjectDetails = () => {
 
       const [subjectsResponse, studentsResponse] = await Promise.all([
         api.get(`/teachers/${teacher.teacher_id}/subjects`),
-
         api.get(`/subjects/${subjectId}/students`),
       ]);
 
@@ -74,10 +91,12 @@ const SubjectDetails = () => {
     }
   };
 
+  // Enrollment
   const handleEnrollmentSuccess = (newRecord) => {
     setStudents((prev) => [...prev, newRecord]);
   };
 
+  // Unenrollment
   const handleUnenroll = async (studentId) => {
     const confirmed = window.confirm(
       "Are you sure you want to remove this student from the subject?",
@@ -103,11 +122,186 @@ const SubjectDetails = () => {
     }
   };
 
+  // Handle photo selection
+  const handlePhotoChange = (event) => {
+    const selectedFiles = Array.from(event.target.files || []);
+
+    const validFiles = selectedFiles.filter((file) =>
+      file.type.startsWith("image/"),
+    );
+
+    if (validFiles.length !== selectedFiles.length) {
+      toast.error("Please select valid image files only");
+    }
+
+    setPhotos(validFiles);
+
+    // A new selection invalidates previous analysis
+    setAttendanceResults([]);
+    setAttendanceLogs([]);
+  };
+
+  const handleAudioChange = (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("audio/")) {
+      toast.error("Please select a valid audio file");
+      event.target.value = "";
+      return;
+    }
+
+    setAudioFile(file);
+    setVoiceResults([]);
+    setVoiceLogs([]);
+  };
+
+  // Face recognition analysis
+  const handleFaceAnalysis = async () => {
+    if (photos.length === 0) {
+      toast.error("Please select classroom photos first");
+      return;
+    }
+
+    if (students.length === 0) {
+      toast.error("No students are enrolled in this subject");
+      return;
+    }
+
+    try {
+      setAnalyzing(true);
+
+      const formData = new FormData();
+
+      formData.append("subject_id", subjectId);
+
+      photos.forEach((photo) => {
+        formData.append("photos", photo);
+      });
+
+      const response = await api.post("/attendance/face-analysis", formData);
+
+      setAttendanceResults(response.data.results || []);
+      setAttendanceLogs(response.data.logs || []);
+
+      toast.success("Face analysis completed");
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Face analysis failed");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleVoiceAnalysis = async () => {
+    if (!audioFile) {
+      toast.error("Please select an audio recording first");
+      return;
+    }
+
+    if (students.length === 0) {
+      toast.error("No students are enrolled in this subject");
+      return;
+    }
+
+    try {
+      setAnalyzingVoice(true);
+
+      const formData = new FormData();
+
+      formData.append("subject_id", subjectId);
+      formData.append("audio", audioFile);
+
+      const response = await api.post("/attendance/voice-analysis", formData);
+
+      setVoiceResults(response.data.results || []);
+      setVoiceLogs(response.data.logs || []);
+
+      toast.success("Voice analysis completed");
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Voice analysis failed");
+    } finally {
+      setAnalyzingVoice(false);
+    }
+  };
+
+  // Save attendance in database
+  const handleSaveAttendance = async () => {
+    if (attendanceLogs.length === 0) {
+      toast.error("No attendance records available");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      await api.post("/attendance/save", {
+        logs: attendanceLogs,
+      });
+
+      toast.success("Attendance saved successfully");
+
+      // Clear the temporary analysis
+      setPhotos([]);
+      setAttendanceResults([]);
+      setAttendanceLogs([]);
+
+      const fileInput = document.getElementById("attendance-photos");
+
+      if (fileInput) {
+        fileInput.value = "";
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Unable to save attendance");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveVoiceAttendance = async () => {
+    if (voiceLogs.length === 0) {
+      toast.error("No voice attendance records available");
+      return;
+    }
+
+    try {
+      setSavingVoice(true);
+
+      await api.post("/attendance/save", {
+        logs: voiceLogs,
+      });
+
+      toast.success("Voice attendance saved successfully");
+
+      setAudioFile(null);
+      setVoiceResults([]);
+      setVoiceLogs([]);
+
+      const input = document.getElementById("attendance-audio");
+
+      if (input) {
+        input.value = "";
+      }
+    } catch (error) {
+      toast.error(
+        error.response?.data?.detail || "Unable to save voice attendance",
+      );
+    } finally {
+      setSavingVoice(false);
+    }
+  };
+
   if (loading) {
     return <Loader text="Loading subject details..." />;
   }
 
   if (!subject) return null;
+
+  const presentCount = attendanceResults.filter(
+    (result) => result.is_present,
+  ).length;
+
+  const absentCount = attendanceResults.length - presentCount;
 
   return (
     <div className="space-y-7">
@@ -173,7 +367,320 @@ const SubjectDetails = () => {
         </div>
       </div>
 
-      {/* Student Table */}
+      {/* Face Attendance Section */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 bg-indigo-50 text-[#635BFF] rounded-xl flex items-center justify-center">
+              <Camera size={22} />
+            </div>
+
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Face Recognition Attendance
+              </h2>
+
+              <p className="text-sm text-slate-500">
+                Upload classroom photos to identify enrolled students.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Photo Upload */}
+        <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center hover:border-indigo-300 transition">
+          <Upload size={28} className="mx-auto text-slate-400 mb-3" />
+
+          <label htmlFor="attendance-photos" className="cursor-pointer">
+            <span className="text-sm font-semibold text-[#635BFF]">
+              Choose classroom photos
+            </span>
+
+            <p className="text-xs text-slate-500 mt-2">
+              Select one or multiple images
+            </p>
+          </label>
+
+          <input
+            id="attendance-photos"
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handlePhotoChange}
+            className="hidden"
+          />
+        </div>
+
+        {/* Selected Files */}
+        {photos.length > 0 && (
+          <div className="bg-slate-50 rounded-xl p-4 space-y-2">
+            <p className="text-sm font-semibold text-slate-700">
+              Selected Photos ({photos.length})
+            </p>
+
+            {photos.map((photo, index) => (
+              <div
+                key={`${photo.name}-${index}`}
+                className="text-sm text-slate-600 flex items-center gap-2"
+              >
+                <Camera size={15} className="text-slate-400" />
+                <span className="truncate">{photo.name}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Button
+          onClick={handleFaceAnalysis}
+          disabled={analyzing || photos.length === 0}
+          className="w-full sm:w-auto"
+        >
+          <Camera size={18} />
+
+          {analyzing ? "Analyzing Faces..." : "Analyze Attendance"}
+        </Button>
+
+        {/* Analysis Results */}
+        {attendanceResults.length > 0 && (
+          <div className="border-t border-slate-100 pt-6 space-y-5">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Analysis Results
+              </h3>
+
+              <p className="text-sm text-slate-500 mt-1">
+                Review the detected attendance before saving.
+              </p>
+            </div>
+
+            {/* Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-slate-50 rounded-xl p-4">
+                <p className="text-xs text-slate-500">Total Students</p>
+                <p className="text-2xl font-bold text-slate-900">
+                  {attendanceResults.length}
+                </p>
+              </div>
+
+              <div className="bg-green-50 rounded-xl p-4">
+                <p className="text-xs text-green-700">Present</p>
+                <p className="text-2xl font-bold text-green-700">
+                  {presentCount}
+                </p>
+              </div>
+
+              <div className="bg-red-50 rounded-xl p-4">
+                <p className="text-xs text-red-700">Absent</p>
+                <p className="text-2xl font-bold text-red-700">{absentCount}</p>
+              </div>
+            </div>
+
+            {/* Results Table */}
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Student</th>
+                    <th className="px-4 py-3 font-semibold">Source</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-100">
+                  {attendanceResults.map((result, index) => (
+                    <tr key={`${result.id}-${index}`}>
+                      <td className="px-4 py-3 font-medium text-slate-800">
+                        {result.name}
+                      </td>
+
+                      <td className="px-4 py-3 text-slate-500">
+                        {result.source || "—"}
+                      </td>
+
+                      <td className="px-4 py-3">
+                        {result.is_present ? (
+                          <span className="inline-flex items-center gap-1.5 text-green-700 bg-green-50 px-3 py-1 rounded-full text-xs font-semibold">
+                            <CheckCircle size={14} />
+                            Present
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-red-700 bg-red-50 px-3 py-1 rounded-full text-xs font-semibold">
+                            <XCircle size={14} />
+                            Absent
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Save Button */}
+            <div className="flex justify-end">
+              <Button onClick={handleSaveAttendance} disabled={saving}>
+                <ClipboardCheck size={18} />
+
+                {saving ? "Saving..." : "Save Attendance"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Voice Recognition Attendance */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
+        {/* Header */}
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center">
+            <Camera size={22} />
+          </div>
+
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              Voice Recognition Attendance
+            </h2>
+
+            <p className="text-sm text-slate-500">
+              Upload classroom audio to identify enrolled students.
+            </p>
+          </div>
+        </div>
+
+        {/* Audio Upload */}
+        <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center hover:border-purple-300 transition">
+          <Upload size={28} className="mx-auto text-slate-400 mb-3" />
+
+          <label htmlFor="attendance-audio" className="cursor-pointer">
+            <span className="text-sm font-semibold text-purple-600">
+              Choose audio recording
+            </span>
+
+            <p className="text-xs text-slate-500 mt-2">
+              Select a supported classroom audio file.
+            </p>
+          </label>
+
+          <input
+            id="attendance-audio"
+            type="file"
+            accept="audio/*"
+            onChange={handleAudioChange}
+            className="hidden"
+          />
+        </div>
+
+        {/* Selected Audio */}
+        {audioFile && (
+          <div className="bg-slate-50 rounded-xl p-4">
+            <p className="text-sm font-semibold text-slate-700">
+              Selected Recording
+            </p>
+
+            <p className="text-sm text-slate-500 mt-2 break-all">
+              {audioFile.name}
+            </p>
+
+            <p className="text-xs text-slate-400 mt-1">
+              {(audioFile.size / (1024 * 1024)).toFixed(2)} MB
+            </p>
+          </div>
+        )}
+
+        {/* Analyze Button */}
+        <Button
+          onClick={handleVoiceAnalysis}
+          disabled={!audioFile || analyzingVoice}
+          className="w-full sm:w-auto"
+        >
+          {analyzingVoice ? "Analyzing Voice..." : "Analyze Voice Attendance"}
+        </Button>
+
+        {/* Voice Results */}
+        {voiceResults.length > 0 && (
+          <div className="border-t border-slate-100 pt-6 space-y-5">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Voice Analysis Results
+              </h3>
+
+              <p className="text-sm text-slate-500 mt-1">
+                Review the identified students before saving.
+              </p>
+            </div>
+
+            {/* Summary */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-slate-50 rounded-xl p-4">
+                <p className="text-xs text-slate-500">Total Students</p>
+                <p className="text-2xl font-bold text-slate-900">
+                  {voiceResults.length}
+                </p>
+              </div>
+
+              <div className="bg-green-50 rounded-xl p-4">
+                <p className="text-xs text-green-700">Present</p>
+                <p className="text-2xl font-bold text-green-700">
+                  {voiceResults.filter((item) => item.is_present).length}
+                </p>
+              </div>
+
+              <div className="bg-red-50 rounded-xl p-4">
+                <p className="text-xs text-red-700">Absent</p>
+                <p className="text-2xl font-bold text-red-700">
+                  {voiceResults.filter((item) => !item.is_present).length}
+                </p>
+              </div>
+            </div>
+
+            {/* Results Table */}
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Student</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-100">
+                  {voiceResults.map((result, index) => (
+                    <tr key={`${result.id}-${index}`}>
+                      <td className="px-4 py-3 font-medium text-slate-800">
+                        {result.name}
+                      </td>
+
+                      <td className="px-4 py-3">
+                        {result.is_present ? (
+                          <span className="text-green-700 bg-green-50 px-3 py-1 rounded-full text-xs font-semibold">
+                            Present
+                          </span>
+                        ) : (
+                          <span className="text-red-700 bg-red-50 px-3 py-1 rounded-full text-xs font-semibold">
+                            Absent
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Save */}
+            <div className="flex justify-end">
+              <Button
+                onClick={handleSaveVoiceAttendance}
+                disabled={savingVoice}
+              >
+                {savingVoice ? "Saving..." : "Save Voice Attendance"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Enrolled Students */}
       <EnrolledStudentsTable students={students} onUnenroll={handleUnenroll} />
 
       {/* Enrollment Modal */}
