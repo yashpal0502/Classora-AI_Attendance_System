@@ -11,6 +11,7 @@ import TeacherLayout from "./components/layout/TeacherLayout";
 import TeacherDashboard from "./pages/TeacherDashboard";
 import TeacherSubjects from "./pages/TeacherSubjects";
 import SubjectDetails from "./pages/SubjectDetails";
+import StudentDashboard from "./pages/StudentDashboard";
 
 const App = () => {
   return (
@@ -64,6 +65,8 @@ const App = () => {
             element={<SubjectDetails />}
           />
         </Route>
+
+        <Route path="/student/dashboard" element={<StudentDashboard />} />
       </Routes>
     </>
   );

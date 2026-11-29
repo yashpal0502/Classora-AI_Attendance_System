@@ -1,6 +1,6 @@
 import React from "react";
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
 import { Camera, ArrowLeft, ScanFace } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -9,6 +9,7 @@ import Button from "../common/Button";
 
 const StudentLogin = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [photo, setPhoto] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -39,7 +40,7 @@ const StudentLogin = () => {
 
         toast.success("Face recognized successfully!");
 
-        navigate("/student/dashboard");
+        navigate(`/student/dashboard${location.search}`);
       } else if (result.status === "no_face") {
         toast.error("No face detected. Try another photograph.");
       } else if (result.status === "multiple_faces") {
