@@ -53,6 +53,9 @@ const SubjectDetails = () => {
   const [combinedResults, setCombinedResults] = useState([]);
   const [fusionCompleted, setFusionCompleted] = useState(false);
 
+  const [teacherDecisions, setTeacherDecisions] = useState({});
+  const [savingCombined, setSavingCombined] = useState(false);
+
   const teacherData = sessionStorage.getItem("classora_teacher");
   const teacher = teacherData ? JSON.parse(teacherData) : null;
 
@@ -239,9 +242,17 @@ const SubjectDetails = () => {
     const results = combineAttendance(attendanceResults, voiceResults);
 
     setCombinedResults(results);
+    setTeacherDecisions({});
     setFusionCompleted(true);
 
     toast.success("Multimodal attendance generated");
+  };
+
+  const handleTeacherDecision = (studentId, decision) => {
+    setTeacherDecisions((prev) => ({
+      ...prev,
+      [studentId]: decision,
+    }));
   };
 
   // Save attendance in database
@@ -307,6 +318,66 @@ const SubjectDetails = () => {
       );
     } finally {
       setSavingVoice(false);
+    }
+  };
+
+  const getFinalAttendance = () => {
+    return combinedResults.map((student) => {
+      const manualDecision = teacherDecisions[student.id];
+
+      const finalStatus =
+        manualDecision !== undefined ? manualDecision : student.is_present;
+
+      return {
+        student_id: student.id,
+        subject_id: Number(subjectId),
+        timestamp: new Date().toISOString(),
+        is_present: finalStatus,
+      };
+    });
+  };
+
+  const handleSaveCombinedAttendance = async () => {
+    const unresolved = combinedResults.some((student) => {
+      const manualDecision = teacherDecisions[student.id];
+
+      return student.decision === "review" && manualDecision === undefined;
+    });
+
+    if (unresolved) {
+      toast.error("Please resolve all students marked for review");
+      return;
+    }
+
+    const logs = getFinalAttendance();
+
+    if (logs.length === 0) {
+      toast.error("No attendance records available");
+      return;
+    }
+
+    try {
+      setSavingCombined(true);
+
+      await api.post("/attendance/save", { logs });
+
+      toast.success("Multimodal attendance saved successfully");
+
+      setCombinedResults([]);
+      setTeacherDecisions({});
+      setFusionCompleted(false);
+      setAttendanceResults([]);
+      setVoiceResults([]);
+      setAttendanceLogs([]);
+      setVoiceLogs([]);
+      setPhotos([]);
+      setAudioFile(null);
+    } catch (error) {
+      toast.error(
+        error.response?.data?.detail || "Unable to save multimodal attendance",
+      );
+    } finally {
+      setSavingCombined(false);
     }
   };
 
@@ -693,6 +764,181 @@ const SubjectDetails = () => {
                 disabled={savingVoice}
               >
                 {savingVoice ? "Saving..." : "Save Voice Attendance"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Multimodal Attendance */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">
+            Multimodal Attendance
+          </h2>
+
+          <p className="text-sm text-slate-500 mt-1">
+            Combine face and voice recognition results.
+          </p>
+        </div>
+
+        <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4">
+          <p className="text-sm text-indigo-800">
+            Complete both face and voice analysis before generating combined
+            attendance.
+          </p>
+        </div>
+
+        <Button
+          onClick={handleCombineAttendance}
+          disabled={
+            attendanceResults.length === 0 ||
+            voiceResults.length === 0 ||
+            fusionCompleted
+          }
+          className="w-full sm:w-auto"
+        >
+          Generate Combined Attendance
+        </Button>
+
+        {fusionCompleted && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-green-50 rounded-xl p-4">
+                <p className="text-xs text-green-700">Confirmed Present</p>
+                <p className="text-2xl font-bold text-green-700">
+                  {
+                    combinedResults.filter(
+                      (item) => item.decision === "present",
+                    ).length
+                  }
+                </p>
+              </div>
+
+              <div className="bg-red-50 rounded-xl p-4">
+                <p className="text-xs text-red-700">Confirmed Absent</p>
+                <p className="text-2xl font-bold text-red-700">
+                  {
+                    combinedResults.filter((item) => item.decision === "absent")
+                      .length
+                  }
+                </p>
+              </div>
+
+              <div className="bg-amber-50 rounded-xl p-4">
+                <p className="text-xs text-amber-700">Requires Review</p>
+                <p className="text-2xl font-bold text-amber-700">
+                  {
+                    combinedResults.filter((item) => item.decision === "review")
+                      .length
+                  }
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">Student</th>
+                    <th className="px-4 py-3">Face</th>
+                    <th className="px-4 py-3">Voice</th>
+                    <th className="px-4 py-3">Final Decision</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-100">
+                  {combinedResults.map((student) => {
+                    const manualDecision = teacherDecisions[student.id];
+
+                    const finalDecision =
+                      manualDecision !== undefined
+                        ? manualDecision
+                          ? "present"
+                          : "absent"
+                        : student.decision;
+
+                    return (
+                      <tr key={student.id}>
+                        <td className="px-4 py-3 font-medium text-slate-800">
+                          {student.name}
+                        </td>
+
+                        <td className="px-4 py-3">
+                          {student.facePresent === null
+                            ? "Not detected"
+                            : student.facePresent
+                              ? "Present"
+                              : "Absent"}
+                        </td>
+
+                        <td className="px-4 py-3">
+                          {student.voicePresent === null
+                            ? "Not detected"
+                            : student.voicePresent
+                              ? "Present"
+                              : "Absent"}
+                        </td>
+
+                        <td className="px-4 py-3">
+                          {student.decision === "review" ? (
+                            <div className="flex flex-col gap-2 min-w-32">
+                              <span className="text-amber-700 text-xs font-semibold">
+                                Teacher Review
+                              </span>
+
+                              <select
+                                value={
+                                  manualDecision === undefined
+                                    ? ""
+                                    : manualDecision
+                                      ? "present"
+                                      : "absent"
+                                }
+                                onChange={(event) =>
+                                  handleTeacherDecision(
+                                    student.id,
+                                    event.target.value === "present",
+                                  )
+                                }
+                                className="border border-slate-200 rounded-lg px-2 py-2 text-xs outline-none focus:ring-2 focus:ring-indigo-200"
+                              >
+                                <option value="" disabled>
+                                  Select decision
+                                </option>
+
+                                <option value="present">Present</option>
+
+                                <option value="absent">Absent</option>
+                              </select>
+                            </div>
+                          ) : (
+                            <span
+                              className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                                finalDecision === "present"
+                                  ? "bg-green-50 text-green-700"
+                                  : "bg-red-50 text-red-700"
+                              }`}
+                            >
+                              {finalDecision === "present"
+                                ? "Present"
+                                : "Absent"}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex justify-end">
+              <Button
+                onClick={handleSaveCombinedAttendance}
+                disabled={savingCombined}
+              >
+                {savingCombined ? "Saving..." : "Save Final Attendance"}
               </Button>
             </div>
           </div>
