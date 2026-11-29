@@ -96,6 +96,71 @@ const TeacherDashboard = () => {
       ? ((presentCount / attendance.length) * 100).toFixed(1)
       : "0.0";
 
+  const subjectAnalytics = subjects.map((subject) => {
+    const subjectRecords = attendance.filter(
+      (record) => String(record.subject_id) === String(subject.subject_id),
+    );
+
+    const totalRecords = subjectRecords.length;
+
+    const presentRecords = subjectRecords.filter(
+      (record) => record.is_present === true,
+    ).length;
+
+    const absentRecords = totalRecords - presentRecords;
+
+    const percentage =
+      totalRecords > 0 ? (presentRecords / totalRecords) * 100 : 0;
+
+    return {
+      subject_id: subject.subject_id,
+      name: subject.name,
+      totalRecords,
+      presentRecords,
+      absentRecords,
+      percentage: Number(percentage.toFixed(1)),
+    };
+  });
+
+  const studentAnalyticsMap = new Map();
+
+  attendance.forEach((record) => {
+    const studentId = record.student_id;
+
+    if (!studentAnalyticsMap.has(studentId)) {
+      studentAnalyticsMap.set(studentId, {
+        student_id: studentId,
+        name: record.students?.name || "Unknown Student",
+        totalRecords: 0,
+        presentRecords: 0,
+      });
+    }
+
+    const student = studentAnalyticsMap.get(studentId);
+
+    student.totalRecords += 1;
+
+    if (record.is_present === true) {
+      student.presentRecords += 1;
+    }
+  });
+
+  const studentAnalytics = Array.from(studentAnalyticsMap.values()).map(
+    (student) => ({
+      ...student,
+      absentRecords: student.totalRecords - student.presentRecords,
+
+      percentage:
+        student.totalRecords > 0
+          ? Number(
+              ((student.presentRecords / student.totalRecords) * 100).toFixed(
+                1,
+              ),
+            )
+          : 0,
+    }),
+  );
+
   return (
     <div className="space-y-8">
       {/* Welcome Section */}
@@ -201,6 +266,128 @@ const TeacherDashboard = () => {
             </table>
           </div>
         )}
+      </div>
+
+      {/* Subject-wise Analytics */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+        <div className="mb-6">
+          <h2 className="text-lg font-bold text-slate-900">
+            Subject-wise Attendance
+          </h2>
+
+          <p className="text-sm text-slate-500 mt-1">
+            Attendance performance across your subjects.
+          </p>
+        </div>
+
+        <div className="space-y-6">
+          {subjectAnalytics.map((subject) => (
+            <div key={subject.subject_id}>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-800">
+                    {subject.name}
+                  </h3>
+
+                  <p className="text-xs text-slate-500 mt-1">
+                    {subject.presentRecords} present · {subject.absentRecords}{" "}
+                    absent
+                  </p>
+                </div>
+
+                <span className="text-sm font-bold text-slate-900">
+                  {subject.percentage}%
+                </span>
+              </div>
+
+              <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#635BFF] rounded-full transition-all"
+                  style={{
+                    width: `${subject.percentage}%`,
+                  }}
+                />
+              </div>
+
+              <p className="text-xs text-slate-400 mt-2">
+                {subject.totalRecords} attendance records
+              </p>
+            </div>
+          ))}
+
+          {subjectAnalytics.length === 0 && (
+            <p className="text-sm text-slate-500 text-center py-6">
+              No subject analytics available.
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Student-wise Analytics */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+        <div className="mb-6">
+          <h2 className="text-lg font-bold text-slate-900">
+            Student-wise Attendance
+          </h2>
+
+          <p className="text-sm text-slate-500 mt-1">
+            Monitor individual student attendance performance.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] text-sm text-left">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">Student</th>
+                <th className="px-4 py-3 font-medium">Total Classes</th>
+                <th className="px-4 py-3 font-medium">Present</th>
+                <th className="px-4 py-3 font-medium">Absent</th>
+                <th className="px-4 py-3 font-medium">Attendance</th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-slate-100">
+              {studentAnalytics.map((student) => (
+                <tr key={student.student_id}>
+                  <td className="px-4 py-4 font-medium text-slate-800">
+                    {student.name}
+                  </td>
+
+                  <td className="px-4 py-4 text-slate-600">
+                    {student.totalRecords}
+                  </td>
+
+                  <td className="px-4 py-4 text-green-700">
+                    {student.presentRecords}
+                  </td>
+
+                  <td className="px-4 py-4 text-red-600">
+                    {student.absentRecords}
+                  </td>
+
+                  <td className="px-4 py-4">
+                    <span
+                      className={`font-semibold ${
+                        student.percentage >= 75
+                          ? "text-green-700"
+                          : "text-red-600"
+                      }`}
+                    >
+                      {student.percentage}%
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {studentAnalytics.length === 0 && (
+            <p className="text-sm text-slate-500 text-center py-8">
+              No student attendance records available.
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Attendance History */}
