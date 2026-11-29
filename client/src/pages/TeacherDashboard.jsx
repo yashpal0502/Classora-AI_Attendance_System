@@ -15,12 +15,16 @@ const TeacherDashboard = () => {
 
   const [loading, setLoading] = useState(true);
 
+  const [selectedSubject, setSelectedSubject] = useState("all");
+  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("all");
+
   const teacherData = sessionStorage.getItem("classora_teacher");
 
   const teacher = teacherData ? JSON.parse(teacherData) : null;
 
   useEffect(() => {
-    if (!teacher?.id) {
+    if (!teacher?.teacher_id) {
       toast.error("Please login first");
       return;
     }
@@ -33,8 +37,8 @@ const TeacherDashboard = () => {
       setLoading(true);
 
       const [subjectsResponse, attendanceResponse] = await Promise.all([
-        api.get(`/teachers/${teacher.id}/subjects`),
-        api.get(`/teachers/${teacher.id}/attendance`),
+        api.get(`/teachers/${teacher.teacher_id}/subjects`),
+        api.get(`/teachers/${teacher.teacher_id}/attendance`),
       ]);
 
       setSubjects(subjectsResponse.data);
@@ -49,6 +53,23 @@ const TeacherDashboard = () => {
       setLoading(false);
     }
   };
+
+  const filteredAttendance = attendance.filter((record) => {
+    const subjectMatch =
+      selectedSubject === "all" ||
+      String(record.subject_id) === selectedSubject;
+
+    const statusMatch =
+      selectedStatus === "all" ||
+      (selectedStatus === "present" && record.is_present === true) ||
+      (selectedStatus === "absent" && record.is_present === false);
+
+    const recordDate = new Date(record.timestamp).toLocaleDateString("en-CA");
+
+    const dateMatch = !selectedDate || recordDate === selectedDate;
+
+    return subjectMatch && statusMatch && dateMatch;
+  });
 
   if (loading) {
     return <Loader text="Loading your dashboard..." fullScreen />;
@@ -154,7 +175,7 @@ const TeacherDashboard = () => {
               <tbody>
                 {subjects.map((subject) => (
                   <tr
-                    key={subject.id}
+                    key={subject.subject_id}
                     className="border-b border-slate-50 last:border-0"
                   >
                     <td className="py-4 font-medium text-slate-800">
@@ -173,6 +194,167 @@ const TeacherDashboard = () => {
 
                     <td className="py-4 text-slate-700">
                       {subject.total_classes ?? 0}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Attendance History */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+        {/* Header */}
+        <div className="mb-6">
+          <h2 className="text-lg font-bold text-slate-900">
+            Attendance History
+          </h2>
+
+          <p className="text-sm text-slate-500 mt-1">
+            Review attendance records across your subjects.
+          </p>
+        </div>
+
+        {/* Filters */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          {/* Subject Filter */}
+          <div>
+            <label className="block text-sm font-medium text-slate-600 mb-2">
+              Subject
+            </label>
+
+            <select
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-200"
+            >
+              <option value="all">All Subjects</option>
+
+              {subjects.map((subject) => (
+                <option
+                  key={subject.subject_id}
+                  value={String(subject.subject_id)}
+                >
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Date Filter */}
+          <div>
+            <label className="block text-sm font-medium text-slate-600 mb-2">
+              Date
+            </label>
+
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-200"
+            />
+          </div>
+
+          {/* Status Filter */}
+          <div>
+            <label className="block text-sm font-medium text-slate-600 mb-2">
+              Attendance Status
+            </label>
+
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-200"
+            >
+              <option value="all">All Statuses</option>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Results Count */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <p className="text-sm text-slate-500">
+            Showing{" "}
+            <span className="font-semibold text-slate-800">
+              {filteredAttendance.length}
+            </span>{" "}
+            of {attendance.length} records
+          </p>
+
+          <button
+            onClick={() => {
+              setSelectedSubject("all");
+              setSelectedDate("");
+              setSelectedStatus("all");
+            }}
+            className="text-sm font-medium text-[#635BFF] hover:underline text-left"
+          >
+            Clear filters
+          </button>
+        </div>
+
+        {/* Attendance Table */}
+        {filteredAttendance.length === 0 ? (
+          <div className="py-12 text-center">
+            <ClipboardCheck size={36} className="mx-auto text-slate-300 mb-3" />
+
+            <p className="text-sm font-medium text-slate-700">
+              No attendance records found
+            </p>
+
+            <p className="text-xs text-slate-400 mt-1">
+              Try changing your filters or record some attendance.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[650px] text-sm text-left">
+              <thead className="bg-slate-50 text-slate-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Student</th>
+                  <th className="px-4 py-3 font-medium">Subject</th>
+                  <th className="px-4 py-3 font-medium">Date & Time</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-slate-100">
+                {filteredAttendance.map((record, index) => (
+                  <tr
+                    key={`${record.student_id}-${record.subject_id}-${record.timestamp}-${index}`}
+                    className="hover:bg-slate-50 transition"
+                  >
+                    <td className="px-4 py-4 font-medium text-slate-800">
+                      {record.students?.name || "Unknown Student"}
+                    </td>
+
+                    <td className="px-4 py-4 text-slate-600">
+                      {record.subjects?.name || "Unknown Subject"}
+                    </td>
+
+                    <td className="px-4 py-4 text-slate-500">
+                      {new Date(record.timestamp).toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </td>
+
+                    <td className="px-4 py-4">
+                      {record.is_present ? (
+                        <span className="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700">
+                          Present
+                        </span>
+                      ) : (
+                        <span className="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700">
+                          Absent
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
