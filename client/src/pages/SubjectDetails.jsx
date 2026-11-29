@@ -23,6 +23,8 @@ import Loader from "../components/common/Loader";
 import EnrolledStudentsTable from "../components/teacher/EnrolledStudentsTable";
 import EnrollStudentModal from "../components/teacher/EnrollStudentModal";
 
+import { combineAttendance } from "../utils/attendanceFusion";
+
 const SubjectDetails = () => {
   const { subjectId } = useParams();
   const navigate = useNavigate();
@@ -47,6 +49,9 @@ const SubjectDetails = () => {
 
   const [voiceResults, setVoiceResults] = useState([]);
   const [voiceLogs, setVoiceLogs] = useState([]);
+
+  const [combinedResults, setCombinedResults] = useState([]);
+  const [fusionCompleted, setFusionCompleted] = useState(false);
 
   const teacherData = sessionStorage.getItem("classora_teacher");
   const teacher = teacherData ? JSON.parse(teacherData) : null;
@@ -223,6 +228,20 @@ const SubjectDetails = () => {
     } finally {
       setAnalyzingVoice(false);
     }
+  };
+
+  const handleCombineAttendance = () => {
+    if (attendanceResults.length === 0 || voiceResults.length === 0) {
+      toast.error("Complete both face and voice analysis first");
+      return;
+    }
+
+    const results = combineAttendance(attendanceResults, voiceResults);
+
+    setCombinedResults(results);
+    setFusionCompleted(true);
+
+    toast.success("Multimodal attendance generated");
   };
 
   // Save attendance in database
