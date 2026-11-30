@@ -37,11 +37,12 @@ def get_all_students():
     return supabase.table("students").select("*").execute().data
 
 
-def create_student(name, face_embedding=None, voice_embedding=None):
+def create_student(name, face_embedding=None, voice_embedding=None, *, auth_user_id):
     return (
         supabase.table("students")
         .insert(
             {
+                "auth_user_id": str(auth_user_id),
                 "name": name,
                 "face_embedding": face_embedding,
                 "voice_embedding": voice_embedding,
@@ -142,3 +143,30 @@ def get_attendance_for_teacher(teacher_id):
         .execute()
         .data
     )
+
+
+def get_teacher_by_auth_user_id(auth_user_id):
+    response = (
+        supabase.table("teachers")
+        .select("teacher_id, name, auth_user_id")
+        .eq("auth_user_id", str(auth_user_id))
+        .maybe_single()
+        .execute()
+    )
+
+    return response.data
+
+
+def create_teacher_profile(auth_user_id, name):
+    response = (
+        supabase.table("teachers")
+        .insert(
+            {
+                "auth_user_id": str(auth_user_id),
+                "name": name,
+            }
+        )
+        .execute()
+    )
+
+    return response.data[0] if response.data else None
