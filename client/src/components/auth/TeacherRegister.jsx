@@ -6,7 +6,7 @@ import { User, UserRound, Lock, Eye, EyeOff } from "lucide-react";
 
 import toast from "react-hot-toast";
 
-import api from "../../services/api";
+import { supabase } from "../../services/supabase";
 import Input from "../common/Input";
 import Button from "../common/Button";
 
@@ -14,8 +14,8 @@ const TeacherRegister = () => {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
-    username: "",
     name: "",
+    email: "",
     password: "",
     confirm_password: "",
   });
@@ -42,12 +42,34 @@ const TeacherRegister = () => {
       return;
     }
 
+    if (formData.password.length < 8) {
+      toast.error("Password must contain at least 8 characters.");
+      return;
+    }
+
     try {
       setLoading(true);
 
-      await api.post("/teachers/register", formData);
+      const { data, error } = await supabase.auth.signUp({
+        email: formData.email.trim(),
+        password: formData.password,
+        options: {
+          data: {
+            name: formData.name.trim(),
+            role: "teacher",
+          },
+        },
+      });
 
-      toast.success("Teacher account created successfully!");
+      if (error) {
+        throw error;
+      }
+
+      if (data.session) {
+        toast.success("Teacher account created successfully!");
+      } else {
+        toast.success("Account created! Please verify your email.");
+      }
 
       navigate("/teacher/login");
     } catch (error) {
@@ -74,10 +96,11 @@ const TeacherRegister = () => {
       />
 
       <Input
-        label="Username"
-        name="username"
-        placeholder="Choose a username"
-        value={formData.username}
+        label="Email Address"
+        name="email"
+        type="email"
+        placeholder="Enter your email address"
+        value={formData.email}
         onChange={handleChange}
         icon={User}
         required
