@@ -1,0 +1,64 @@
+# Virtual Environments
+venv/
+env/
+.venv/
+ENV/
+
+# Conda
+.conda/
+conda-meta/
+anaconda/
+miniconda/
+
+# Jupyter
+.ipynb_checkpoints/
+.virtual_documents
+anaconda_projects
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Environment variables
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Data
+data/
+
+# Uploaded/generated data
+uploads/
+documents/
+
+# Secrets / credentials
+*.pem
+*.key
+credentials.json
+
+models/*
+*.h5
+*.hdf5
+*.pt
+*.pth
+*.pkl
+*.joblib
+*.onnx
+*.safetensors
+*.ckpt
+
+# Environment variables
+.env
+.env.*
+!.env.example
+.env.local

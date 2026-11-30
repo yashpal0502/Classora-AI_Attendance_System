@@ -3,6 +3,7 @@ from io import BytesIO
 from typing import List
 import numpy as np
 from PIL import Image
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from app.core.config import FRONTEND_URL
@@ -10,9 +11,6 @@ from app.database.client import supabase
 from app.database import db
 from app.pipelines.face_pipeline import get_face_embeddings, predict_attendance
 from app.pipelines.voice_pipeline import get_voice_embedding, process_bulk_audio
-
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Depends
-from app.core.auth import get_current_user
 
 app = FastAPI(title="Classora API")
 app.add_middleware(
@@ -89,47 +87,6 @@ def login_teacher(data: TeacherLogin):
     return {"teacher": teacher}
 
 
-@app.get("/api/teachers/profile")
-def get_teacher_profile(current_user=Depends(get_current_user)):
-    try:
-        auth_user_id = str(current_user.id)
-
-        # Check whether the teacher profile already exists
-        teacher = db.get_teacher_by_auth_user_id(auth_user_id)
-
-        if teacher:
-            return {"teacher": teacher}
-
-        # Get the name from Supabase user metadata
-        metadata = getattr(current_user, "user_metadata", None) or {}
-
-        name = metadata.get("name")
-
-        if not name:
-            name = (getattr(current_user, "email", None) or "").split("@")[0]
-
-        if not name:
-            raise HTTPException(status_code=400, detail="Teacher name is required")
-
-        # Create a new teacher profile
-        teacher = db.create_teacher_profile(auth_user_id, name)
-
-        if not teacher:
-            raise HTTPException(
-                status_code=500, detail="Could not create teacher profile"
-            )
-
-        return {"teacher": teacher}
-
-    except HTTPException:
-        raise
-
-    except Exception:
-        raise HTTPException(
-            status_code=500, detail="Unable to retrieve teacher profile"
-        )
-
-
 @app.post("/api/students/face-login")
 async def student_face_login(photo: UploadFile = File(...)):
     image = np.array(Image.open(BytesIO(await photo.read())).convert("RGB"))
@@ -157,7 +114,6 @@ async def register_student(
     name: str = Form(...),
     photo: UploadFile = File(...),
     audio: UploadFile | None = File(None),
-    current_user=Depends(get_current_user),
 ):
     if not name.strip():
         raise HTTPException(400, "Please enter your name")
@@ -166,12 +122,7 @@ async def register_student(
     if not encodings:
         raise HTTPException(400, "Could not capture facial features")
     voice_embedding = get_voice_embedding(await audio.read()) if audio else None
-    students = db.create_student(
-        name.strip(),
-        encodings[0].tolist(),
-        voice_embedding,
-        auth_user_id=current_user.id,
-    )
+    students = db.create_student(name.strip(), encodings[0].tolist(), voice_embedding)
     if not students:
         raise HTTPException(500, "Profile could not be created")
     student = students[0]
@@ -362,15 +313,3 @@ def save_attendance(data: AttendanceSave):
 @app.get("/api/teachers/{teacher_id}/attendance")
 def teacher_attendance(teacher_id: int):
     return db.get_attendance_for_teacher(teacher_id)
-
-
-@app.get("/api/auth/me")
-def get_me(current_user=Depends(get_current_user)):
-
-    metadata = getattr(current_user, "user_metadata", None) or {}
-
-    return {
-        "id": str(current_user.id),
-        "email": getattr(current_user, "email", None),
-        "user_metadata": metadata,
-    }
